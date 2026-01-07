@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trading Suite Pro</title>
+    <!-- Chargement des librairies externes -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <!-- Configuration Tailwind -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        onyx: {
+                            950: '#050505',
+                            900: '#121212',
+                            800: '#1c1c1c',
+                            700: '#2a2a2a',
+                            600: '#52525b',
+                            400: '#a1a1aa'
+                        },
+                        gold: {
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                            glow: 'rgba(245, 158, 11, 0.5)'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    backgroundImage: {
+                        'grid-pattern': "linear-gradient(to right, #2a2a2a 1px, transparent 1px), linear-gradient(to bottom, #2a2a2a 1px, transparent 1px)",
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Styles CSS Personnalisés -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        body { font-family: 'Inter', sans-serif; background-color: #050505; color: #e4e4e7; }
+        
+        .bg-cyber-grid {
+            background-size: 40px 40px;
+            background-image: linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            mask-image: linear-gradient(to bottom, black 40%, transparent 100%);
+        }
+
+        .chart-container { 
+            position: relative; 
+            width: 100%; 
+            max-width: 100%; 
+            height: 300px; 
+            max-height: 400px; 
+        }
+
+        .active-tab { 
+            border-bottom: 2px solid #f59e0b; 
+            color: #f59e0b; 
+            font-weight: 600; 
+            background: linear-gradient(180deg, rgba(245, 158, 11, 0.1) 0%, rgba(245, 158, 11, 0) 100%);
+            box-shadow: 0 -4px 12px rgba(245, 158, 11, 0.1) inset;
+        }
+        .inactive-tab { color: #71717a; border-bottom: 2px solid transparent; }
+        .inactive-tab:hover { color: #e4e4e7; background-color: rgba(255,255,255,0.02); }
+        
+        .tool-card { 
+            background: #121212; 
+            border: 1px solid #2a2a2a;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .tool-card:hover { 
+            border-color: #f59e0b; 
+            transform: translateY(-4px) scale(1.01); 
+            box-shadow: 0 10px 30px -10px rgba(245, 158, 11, 0.2); 
+            z-index: 10;
+        }
+        
+        .cat-btn { transition: all 0.2s; }
+        .cat-btn.active {
+            background-color: #f59e0b;
+            color: #000;
+            font-weight: 700;
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.4);
+        }
+        .cat-btn.inactive {
+            background-color: #1c1c1c;
+            color: #a1a1aa;
+            border: 1px solid #2a2a2a;
+        }
+        .cat-btn.inactive:hover {
+            border-color: #52525b;
+            color: #fff;
+        }
+
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .level-bar-bg { background: #2a2a2a; height: 4px; border-radius: 2px; width: 100%; overflow: hidden; }
+        .level-bar-fill { height: 100%; border-radius: 2px; transition: width 1s ease-out; }
+        
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #050505; }
+        ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #52525b; }
+
+        /* Checklist Styles */
+        .step-label { transition: all 0.3s ease; cursor: pointer; border-left-width: 4px; border-left-color: transparent; }
+        .step-label:hover { background: rgba(245, 158, 11, 0.05); }
+        .step-label.validated {
+            background: rgba(16, 185, 129, 0.05);
+            border-color: rgba(16, 185, 129, 0.3);
+            border-left-color: #10b981;
+        }
+        .step-label.validated .step-title { color: #fff; }
+        .step-label.validated .impact-badge { opacity: 1; transform: translateY(0); }
+
+        .step-checkbox {
+            appearance: none; width: 28px; height: 28px; border: 2px solid #52525b; border-radius: 8px;
+            background-color: #121212; cursor: pointer; position: relative; transition: all 0.2s; flex-shrink: 0;
+        }
+        .step-checkbox:checked { background-color: #10b981; border-color: #10b981; }
+        .step-checkbox:checked::after {
+            content: '✓'; position: absolute; color: black; font-weight: bold; font-size: 18px;
+            top: 50%; left: 50%; transform: translate(-50%, -50%);
+        }
+        
+        .badge-critical { background-color: rgba(239, 68, 68, 0.1); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
+        .badge-important { background-color: rgba(245, 158, 11, 0.1); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+        .badge-normal { background-color: rgba(113, 113, 122, 0.1); color: #a1a1aa; border: 1px solid rgba(113, 113, 122, 0.3); }
+        .badge-timeframe { background-color: #27272a; color: #e4e4e7; border: 1px solid #3f3f46; font-family: 'JetBrains Mono', monospace; }
+        .impact-badge { opacity: 0; transform: translateY(5px); transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        details > summary { list-style: none; }
+        details > summary::-webkit-details-marker { display: none; }
+
+        .modal-action-btn.selected { background-color: #f59e0b; color: black; border-color: #f59e0b; }
+
+        .typing-indicator span {
+            display: inline-block; width: 6px; height: 6px; background-color: #f59e0b; border-radius: 50%;
+            animation: typing 1.4s infinite ease-in-out both; margin: 0 1px;
+        }
+        .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+        .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typing { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+        
+        .ai-message p { margin-bottom: 0.5em; }
+        .ai-message strong { color: #f59e0b; }
+        .ai-message ul { list-style-type: disc; padding-left: 1.5em; margin-bottom: 0.5em; }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen selection:bg-gold-500 selection:text-black overflow-x-hidden">
+
+    <div class="fixed inset-0 bg-cyber-grid pointer-events-none z-0"></div>
+
+    <!-- Navigation -->
+    <nav class="bg-onyx-950/80 backdrop-blur-xl border-b border-onyx-800 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="flex items-center group cursor-pointer" onclick="location.reload()">
+                        <span class="text-2xl font-bold text-white tracking-tighter">Trading</span>
+                        <span class="text-2xl font-light text-gold-500 tracking-tighter group-hover:text-gold-400 transition-colors">Suite</span>
+                    </div>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-onyx-800 text-onyx-400 border border-onyx-700 hidden sm:block tracking-widest">PRO</span>
+                </div>
+                
+                <!-- Date Display -->
+                <div class="hidden md:flex items-center text-onyx-500 text-sm font-mono border-l border-r border-onyx-800 px-4 h-8" id="header-date">
+                    --/--/----
+                </div>
+
+                <div class="flex space-x-1 sm:space-x-2 items-center overflow-x-auto">
+                    <button onclick="switchView('explorer')" id="nav-explorer" class="active-tab px-3 sm:px-4 py-2 text-sm transition-all flex items-center gap-2 whitespace-nowrap">
+                        <span>⚡</span> <span class="hidden sm:inline">Explorateur</span>
+                    </button>
+                    <button onclick="switchView('routines')" id="nav-routines" class="inactive-tab px-3 sm:px-4 py-2 text-sm transition-all flex items-center gap-2 whitespace-nowrap">
+                        <span>📋</span> <span class="hidden sm:inline">Checklists</span>
+                    </button>
+                    <button onclick="switchView('history')" id="nav-history" class="inactive-tab px-3 sm:px-4 py-2 text-sm transition-all flex items-center gap-2 whitespace-nowrap">
+                        <span>📜</span> <span class="hidden sm:inline">Historique</span>
+                    </button>
+                    <button onclick="switchView('selector')" id="nav-selector" class="inactive-tab px-3 sm:px-4 py-2 text-sm transition-all flex items-center gap-2 whitespace-nowrap">
+                        <span>🎯</span> <span class="hidden sm:inline">Guide</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full relative z-10">
+
+        <!-- Hero Section -->
+        <div class="text-center mb-12 fade-in relative">
+            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] bg-gold-500/10 rounded-full blur-[100px] -z-10"></div>
+            <h1 class="text-4xl sm:text-6xl font-extrabold text-white mb-6 tracking-tight leading-tight">
+                Le Standard <span class="text-transparent bg-clip-text bg-gradient-to-r from-gold-400 to-amber-600">Institutionnel</span>
+            </h1>
+            <p class="max-w-2xl mx-auto text-lg text-onyx-400 leading-relaxed font-light mb-2">
+                Analysez. Décidez. Exécutez.
+            </p>
+            <!-- Mobile Date Display -->
+            <div class="md:hidden text-xs text-onyx-600 font-mono" id="mobile-date">
+                --/--/----
+            </div>
+        </div>
+
+        <!-- VIEW 1: TOOL EXPLORER -->
+        <div id="view-explorer" class="fade-in block">
+            <div class="flex flex-wrap justify-center gap-3 mb-12">
+                <button onclick="filterCategory('macro')" class="cat-btn active px-6 py-2.5 rounded-full text-sm transition font-mono tracking-tight" data-cat="macro">MACRO</button>
+                <button onclick="filterCategory('onchain')" class="cat-btn inactive px-6 py-2.5 rounded-full text-sm transition font-mono tracking-tight" data-cat="onchain">ON-CHAIN</button>
+                <button onclick="filterCategory('trend')" class="cat-btn inactive px-6 py-2.5 rounded-full text-sm transition font-mono tracking-tight" data-cat="trend">TENDANCE</button>
+                <button onclick="filterCategory('reversal')" class="cat-btn inactive px-6 py-2.5 rounded-full text-sm transition font-mono tracking-tight" data-cat="reversal">REVERSAL</button>
+                <button onclick="filterCategory('strategy')" class="cat-btn inactive px-6 py-2.5 rounded-full text-sm transition font-mono tracking-tight" data-cat="strategy">STRATÉGIES</button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <div class="lg:col-span-4 flex flex-col gap-4 h-[600px] overflow-y-auto pr-2" id="tool-list-container"></div>
+                <div class="lg:col-span-8">
+                    <div id="detail-panel" class="bg-onyx-900/80 backdrop-blur-md rounded-2xl border border-onyx-800 p-8 h-full flex flex-col relative overflow-hidden shadow-2xl">
+                        <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-gold-600 via-gold-400 to-onyx-800"></div>
+                        <div class="flex justify-between items-start mb-8 relative z-10">
+                            <div>
+                                <div class="flex items-center gap-3 mb-2">
+                                    <h2 id="detail-title" class="text-4xl font-black text-white tracking-tighter">BAI</h2>
+                                    <span id="detail-market" class="px-2 py-1 bg-onyx-800 text-gold-500 border border-gold-500/30 text-[10px] font-bold rounded uppercase tracking-widest font-mono">CRYPTO</span>
+                                </div>
+                                <p id="detail-subtitle" class="text-onyx-400 text-lg font-light">Altseason Index</p>
+                            </div>
+                            <span id="detail-badge" class="px-3 py-1 bg-onyx-800 text-onyx-400 text-xs font-bold rounded-full uppercase tracking-widest border border-onyx-700">MACRO</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-8 mb-8 border-t border-b border-onyx-800 py-6 relative z-10">
+                            <div>
+                                <h4 class="text-[10px] font-bold text-onyx-600 uppercase tracking-widest mb-2 font-mono">OBJECTIF</h4>
+                                <p id="detail-objective" class="text-gray-200 font-medium leading-tight">Optimisation de la rotation des capitaux.</p>
+                            </div>
+                            <div>
+                                <h4 class="text-[10px] font-bold text-onyx-600 uppercase tracking-widest mb-2 font-mono">PROFIL</h4>
+                                <p id="detail-profile" class="text-gold-500 font-mono text-sm">Investisseur Crypto</p>
+                            </div>
+                        </div>
+                        
+                        <div id="detail-signals" class="mb-8 hidden">
+                            <h4 class="text-[10px] font-bold text-onyx-600 uppercase tracking-widest mb-3 font-mono">COMPOSANTS & SIGNAUX</h4>
+                            <div class="grid grid-cols-2 gap-3" id="detail-signals-grid"></div>
+                        </div>
+
+                        <div class="mb-8 relative z-10">
+                             <p id="detail-desc" class="text-gray-400 leading-relaxed text-sm">Sélectionnez un outil pour voir les détails.</p>
+                        </div>
+                        <div class="mt-auto relative z-10 bg-onyx-950 rounded-xl border border-onyx-800 p-4 shadow-inner">
+                            <div class="flex items-center justify-between mb-4">
+                                <h4 class="text-[10px] font-bold text-gold-500 uppercase tracking-widest flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-gold-500 animate-pulse"></span>
+                                    VISUALISATION
+                                </h4>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="conceptChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 2: SMART SELECTOR -->
+        <div id="view-selector" class="hidden fade-in">
+            <div class="bg-gradient-to-br from-onyx-900 to-black rounded-3xl p-12 mb-10 border border-onyx-800 text-center relative overflow-hidden shadow-2xl">
+                <div class="absolute inset-0 bg-cyber-grid opacity-20"></div>
+                <div class="relative z-10">
+                    <h3 class="text-3xl font-bold text-white mb-4">Définissez votre profil</h3>
+                    <p class="text-onyx-400 max-w-xl mx-auto text-lg">
+                        L'algorithme va sélectionner la combinaison d'outils optimale pour votre style de trading.
+                    </p>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5 mb-16">
+                <button onclick="selectProfile('beginner')" class="profile-btn group relative p-6 bg-onyx-900 border border-onyx-800 rounded-2xl hover:border-gold-500 transition-all text-left overflow-hidden" data-profile="beginner">
+                    <div class="text-4xl mb-4">🌱</div>
+                    <div class="font-bold text-white mb-1 text-lg">Débutant</div>
+                    <div class="text-xs text-onyx-500 font-mono">Simple & Visuel</div>
+                </button>
+                <button onclick="selectProfile('swing')" class="profile-btn group relative p-6 bg-onyx-900 border border-onyx-800 rounded-2xl hover:border-gold-500 transition-all text-left overflow-hidden" data-profile="swing">
+                    <div class="text-4xl mb-4">🌊</div>
+                    <div class="font-bold text-white mb-1 text-lg">Swing</div>
+                    <div class="text-xs text-onyx-500 font-mono">Tendances</div>
+                </button>
+                <button onclick="selectProfile('longterm')" class="profile-btn group relative p-6 bg-onyx-900 border border-onyx-800 rounded-2xl hover:border-gold-500 transition-all text-left overflow-hidden" data-profile="longterm">
+                    <div class="text-4xl mb-4">🏛️</div>
+                    <div class="font-bold text-white mb-1 text-lg">Holder</div>
+                    <div class="text-xs text-onyx-500 font-mono">Cycles Macro</div>
+                </button>
+                <button onclick="selectProfile('shortterm')" class="profile-btn group relative p-6 bg-onyx-900 border border-onyx-800 rounded-2xl hover:border-gold-500 transition-all text-left overflow-hidden" data-profile="shortterm">
+                    <div class="text-4xl mb-4">⚡</div>
+                    <div class="font-bold text-white mb-1 text-lg">Intraday</div>
+                    <div class="text-xs text-onyx-500 font-mono">Volatilité</div>
+                </button>
+                <button onclick="selectProfile('advanced')" class="profile-btn group relative p-6 bg-onyx-900 border border-onyx-800 rounded-2xl hover:border-gold-500 transition-all text-left overflow-hidden" data-profile="advanced">
+                    <div class="text-4xl mb-4">💎</div>
+                    <div class="font-bold text-white mb-1 text-lg">Expert</div>
+                    <div class="text-xs text-onyx-500 font-mono">Quant & Data</div>
+                </button>
+            </div>
+            <div id="recommendation-area" class="hidden">
+                <div class="flex items-center gap-4 mb-8">
+                    <div class="h-px bg-onyx-800 flex-grow"></div>
+                    <span class="text-gold-500 font-mono text-sm uppercase tracking-widest">Recommandation Stratégique</span>
+                    <div class="h-px bg-onyx-800 flex-grow"></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10" id="rec-cards"></div>
+                <div class="bg-gradient-to-r from-onyx-900 to-onyx-800 border border-onyx-700 p-8 rounded-2xl shadow-lg relative overflow-hidden">
+                    <h4 class="font-bold text-white mb-3 text-lg font-mono text-gold-500">SYNERGIE</h4>
+                    <p id="rec-synergy" class="text-gray-300 italic leading-relaxed relative z-10">--</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 3: ROUTINES -->
+        <div id="view-routines" class="hidden fade-in">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 h-full">
+                <div class="lg:col-span-4 space-y-4">
+                    <div class="p-6 rounded-2xl bg-onyx-900 border border-onyx-800 sticky top-24">
+                        <h3 class="text-xl font-bold text-white mb-6">1. Choisissez une Routine</h3>
+                        <div class="space-y-3">
+                            <button onclick="renderRoutine('master')" class="w-full text-left p-4 rounded-xl bg-onyx-950 border border-gold-500 hover:bg-gold-500/10 transition-all group relative overflow-hidden">
+                                <div class="absolute inset-0 bg-gold-500/5 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                <div class="flex items-center gap-3 mb-1 relative z-10">
+                                    <span class="text-2xl">👑</span>
+                                    <span class="font-bold text-gold-500">L'Analyse 360°</span>
+                                </div>
+                                <p class="text-xs text-onyx-400 ml-9 relative z-10 font-bold">MASTER CLASS (Complet)</p>
+                            </button>
+                            <button onclick="renderRoutine('coffee')" class="w-full text-left p-4 rounded-xl bg-onyx-950 border border-onyx-800 hover:border-gold-500 transition-all group">
+                                <div class="flex items-center gap-3 mb-1">
+                                    <span class="text-2xl">☕</span>
+                                    <span class="font-bold text-gray-200 group-hover:text-gold-500">Le "Coffee Scan"</span>
+                                </div>
+                                <p class="text-xs text-onyx-500 ml-9">Routine quotidienne</p>
+                            </button>
+                            <button onclick="renderRoutine('macro')" class="w-full text-left p-4 rounded-xl bg-onyx-950 border border-onyx-800 hover:border-gold-500 transition-all group">
+                                <div class="flex items-center gap-3 mb-1">
+                                    <span class="text-2xl">🦅</span>
+                                    <span class="font-bold text-gray-200 group-hover:text-gold-500">La Vue Macro</span>
+                                </div>
+                                <p class="text-xs text-onyx-500 ml-9">Analyse Hebdomadaire</p>
+                            </button>
+                            <button onclick="renderRoutine('alts')" class="w-full text-left p-4 rounded-xl bg-onyx-950 border border-onyx-800 hover:border-gold-500 transition-all group">
+                                <div class="flex items-center gap-3 mb-1">
+                                    <span class="text-2xl">🎯</span>
+                                    <span class="font-bold text-gray-200 group-hover:text-gold-500">Altcoin Sniper</span>
+                                </div>
+                                <p class="text-xs text-onyx-500 ml-9">Opportunités tactiques</p>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-8 flex flex-col gap-6">
+                    <div class="bg-onyx-900 border border-onyx-800 rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between shadow-lg gap-4 relative overflow-hidden">
+                        <div class="absolute inset-0 bg-gold-500/5 opacity-0 sm:opacity-100 pointer-events-none" style="mask-image: linear-gradient(to right, black, transparent);"></div>
+                        <div class="flex items-center gap-3 relative z-10">
+                            <div class="w-10 h-10 rounded-full bg-onyx-800 flex items-center justify-center border border-onyx-700 text-xl">🪙</div>
+                            <div>
+                                <span class="block text-xs text-onyx-500 font-bold uppercase tracking-widest">Actif Analysé</span>
+                                <span class="block text-white font-bold text-sm">Session en cours</span>
+                            </div>
+                        </div>
+                        <div class="relative z-10 w-full sm:w-auto">
+                            <input type="text" id="crypto-input" placeholder="TICKER (ex: BTC)" class="bg-onyx-950 border border-onyx-700 text-gold-500 font-black text-xl rounded-xl px-6 py-3 w-full sm:w-48 text-center focus:outline-none focus:border-gold-500 focus:ring-1 focus:ring-gold-500/50 transition-all uppercase placeholder-onyx-800 tracking-widest" oninput="updateCryptoName(this.value)">
+                        </div>
+                    </div>
+
+                    <div id="routine-content" class="bg-onyx-900 border border-onyx-800 rounded-2xl p-8 min-h-[400px] flex flex-col relative overflow-hidden">
+                        <div class="flex flex-col items-center justify-center flex-grow text-onyx-500">
+                            <span class="text-4xl mb-4">👈</span>
+                            <p>Sélectionnez une routine à gauche pour lancer le validateur.</p>
+                        </div>
+                    </div>
+                    
+                    <div id="decision-matrix" class="bg-onyx-950 border border-onyx-800 rounded-2xl p-6 hidden fade-in shadow-2xl relative overflow-hidden">
+                        <div class="absolute inset-0 bg-gold-500/5 opacity-50"></div>
+                        <div class="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6">
+                            <div class="flex-grow w-full md:w-auto">
+                                <div class="flex justify-between mb-2">
+                                    <span class="text-sm font-bold text-onyx-400 uppercase tracking-widest">Score Pondéré</span>
+                                    <span id="score-percent" class="text-sm font-bold text-white font-mono">0%</span>
+                                </div>
+                                <div class="h-4 bg-onyx-800 rounded-full overflow-hidden border border-onyx-700 relative">
+                                    <div id="score-bar" class="h-full bg-gradient-to-r from-red-600 via-yellow-500 to-green-500 w-0 transition-all duration-700 ease-out z-10"></div>
+                                </div>
+                            </div>
+                            <div class="flex flex-col sm:flex-row items-center gap-6">
+                                <div id="verdict-box" class="px-6 py-3 rounded-xl bg-onyx-900 border border-onyx-700 text-center min-w-[180px] transition-all duration-300">
+                                    <span class="text-[10px] block text-onyx-500 uppercase tracking-widest font-bold mb-1">VERDICT</span>
+                                    <span id="verdict-text" class="text-xl font-black text-gray-500 uppercase leading-none">EN ATTENTE</span>
+                                </div>
+                                <button onclick="openExecutionModal()" class="px-6 py-3 bg-gold-600 hover:bg-gold-500 text-black font-bold rounded-xl shadow-lg hover:shadow-gold-500/20 transition-all flex items-center gap-2">
+                                    <span>💾</span> Valider & Archiver
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 4: HISTORY -->
+        <div id="view-history" class="hidden fade-in">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 border-b border-onyx-800 pb-6">
+                <div>
+                    <h2 class="text-3xl font-bold text-white">Journal de Trading</h2>
+                    <p class="text-onyx-400 text-sm">Historique de vos analyses et décisions.</p>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="analyzeJournalWithGemini()" class="text-black bg-gradient-to-r from-gold-400 to-gold-600 hover:from-gold-300 hover:to-gold-500 text-xs font-bold px-4 py-2 rounded shadow-lg transition-all flex items-center gap-2">
+                        <span>✨</span> Analyser ma Performance
+                    </button>
+                    <button onclick="clearHistory()" class="text-red-500 text-xs border border-red-900/50 bg-red-900/10 px-4 py-2 rounded hover:bg-red-900/30 transition">
+                        🗑️ Tout effacer
+                    </button>
+                </div>
+            </div>
+            <div id="history-list" class="grid grid-cols-1 gap-4"></div>
+        </div>
+
+    </main>
+
+    <!-- FLOATING AI -->
+    <button onclick="toggleAIChat()" class="fixed bottom-6 right-6 w-14 h-14 bg-gradient-to-br from-gold-500 to-gold-700 text-black rounded-full shadow-2xl flex items-center justify-center hover:scale-110 transition-transform z-50 group border-2 border-white/20">
+        <span class="text-2xl">✨</span>
+    </button>
+
+    <!-- AI CHAT -->
+    <div id="ai-chat-modal" class="fixed bottom-24 right-6 w-96 h-[500px] bg-onyx-900 border border-onyx-700 rounded-2xl shadow-2xl flex flex-col hidden z-50 overflow-hidden transform transition-all origin-bottom-right">
+        <div class="bg-gradient-to-r from-onyx-800 to-onyx-900 p-4 border-b border-onyx-700 flex justify-between items-center">
+            <span class="font-bold text-white">Assistant Stratège</span>
+            <button onclick="toggleAIChat()" class="text-gray-400 hover:text-white text-xl">&times;</button>
+        </div>
+        <div id="chat-messages" class="flex-grow p-4 overflow-y-auto space-y-3 bg-onyx-950/50">
+            <div class="ai-message text-sm text-gray-300 bg-onyx-800 p-3 rounded-lg rounded-tl-none border border-onyx-700">
+                Bonjour ! Posez-moi une question sur les outils.
+            </div>
+        </div>
+        <div class="p-3 border-t border-onyx-700 bg-onyx-900">
+            <div class="flex gap-2">
+                <input type="text" id="chat-input" class="flex-grow bg-onyx-950 border border-onyx-700 text-white text-sm rounded-lg px-3 py-2 outline-none" onkeypress="handleChatKey(event)">
+                <button onclick="sendChatMessage()" class="bg-gold-600 text-black p-2 rounded-lg">➤</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JOURNAL MODAL -->
+    <div id="journal-analysis-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/80 backdrop-blur-sm fade-in">
+        <div class="bg-onyx-900 border border-onyx-700 rounded-2xl p-8 max-w-2xl w-full shadow-2xl relative max-h-[80vh] flex flex-col">
+            <div class="flex justify-between items-start mb-6">
+                <h3 class="text-2xl font-bold text-white">Analyse de Performance</h3>
+                <button onclick="closeAnalysisModal()" class="text-gray-400 hover:text-white text-2xl">&times;</button>
+            </div>
+            <div id="analysis-content" class="flex-grow overflow-y-auto text-gray-300 leading-relaxed space-y-4 pr-2 custom-scrollbar"></div>
+            <div class="mt-6 pt-4 border-t border-onyx-700 text-right">
+                <button onclick="closeAnalysisModal()" class="px-6 py-2 bg-onyx-800 hover:bg-onyx-700 text-white rounded-lg transition">Fermer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- EXECUTION MODAL -->
+    <div id="execution-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/80 backdrop-blur-sm fade-in">
+        <div class="bg-onyx-900 border border-onyx-700 rounded-2xl p-8 max-w-md w-full shadow-2xl relative">
+            <h3 class="text-2xl font-bold text-white mb-6">Validation du Trade</h3>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs text-onyx-500 font-bold uppercase mb-2">Type d'Action</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="setModalAction('achat')" id="btn-achat" class="modal-action-btn p-2 rounded border border-onyx-700 text-sm font-bold text-onyx-400 hover:text-white hover:border-onyx-500 transition-colors">ACHAT</button>
+                        <button onclick="setModalAction('vente')" id="btn-vente" class="modal-action-btn p-2 rounded border border-onyx-700 text-sm font-bold text-onyx-400 hover:text-white hover:border-onyx-500 transition-colors">VENTE</button>
+                        <button onclick="setModalAction('observation')" id="btn-observation" class="modal-action-btn p-2 rounded border border-onyx-700 text-sm font-bold text-onyx-400 hover:text-white hover:border-onyx-500 transition-colors selected">OBSERVATION</button>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 p-3 bg-onyx-950 rounded-lg border border-onyx-800">
+                    <input type="checkbox" id="modal-executed" class="step-checkbox" onchange="toggleExecutionInputs()">
+                    <label for="modal-executed" class="text-white font-bold text-sm cursor-pointer select-none">Ordre Exécuté ?</label>
+                </div>
+                <div id="execution-inputs" class="grid grid-cols-2 gap-4 opacity-50 pointer-events-none transition-opacity">
+                    <div>
+                        <label class="block text-xs text-onyx-500 font-bold uppercase mb-1">Prix</label>
+                        <input type="number" id="modal-price" class="w-full bg-onyx-950 border border-onyx-700 rounded p-2 text-white font-mono text-sm focus:border-gold-500 outline-none" placeholder="0.00">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-onyx-500 font-bold uppercase mb-1">Quantité</label>
+                        <input type="number" id="modal-qty" class="w-full bg-onyx-950 border border-onyx-700 rounded p-2 text-white font-mono text-sm focus:border-gold-500 outline-none" placeholder="0.00">
+                    </div>
+                </div>
+            </div>
+            <div class="mt-8 flex gap-3">
+                <button onclick="closeModal()" class="flex-1 py-3 rounded-xl border border-onyx-700 text-onyx-400 font-bold hover:bg-onyx-800 transition">Annuler</button>
+                <button onclick="confirmSave()" class="flex-1 py-3 rounded-xl bg-gold-600 hover:bg-gold-500 text-black font-bold shadow-lg shadow-gold-500/20 transition">Enregistrer</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const apiKey = ""; // INSERT GEMINI KEY HERE
+        
+        // --- DATA STORE (ENRICHED) ---
+        const toolsData = {
+            'bai': { 
+                id: 'bai', acronym: 'BAI', name: 'Altseason Index', cat: 'macro', market: 'crypto', marketLabel: 'Crypto', objective: 'Rotation BTC vs Alts', profile: 'Investisseur', desc: "Indicateur de saisonnalité et de rotation. Ratio de performance Altcoins/BTC + Bitcoin Dominance.", chartType: 'gauge', complexity: 1, risk: 2,
+                signals: [{name:'Ratio Performance', desc:'Force relative Alts vs BTC.'}, {name:'Bitcoin Dominance', desc:'% Capitalisation BTC.'}, {name:'Saisonnalité', desc:'Périodes favorables aux Alts.'}]
+            },
+            'bmi': { 
+                id: 'bmi', acronym: 'BMI', name: 'Market Index', cat: 'macro', market: 'both', marketLabel: 'Global', objective: 'Sentiment Global', profile: 'Trader/Inv', desc: "État global de la tendance (Crypto, SP500, CAC40). Analyse 40 actifs majeurs.", chartType: 'gauge', complexity: 1, risk: 1,
+                signals: [{name:'Bull Ratio', desc:'Force des acheteurs vs vendeurs.'}, {name:'Tendance Global', desc:'Direction générale du marché.'}]
+            },
+            'bmp': { 
+                id: 'bmp', acronym: 'BMP', name: 'Money Printer', cat: 'macro', market: 'both', marketLabel: 'Global', objective: 'Liquidité Banques', profile: 'Macro', desc: "État de l'impression monétaire (US, CN, JP, EU). Prédit l'évolution des marchés via les flux de liquidité.", chartType: 'line_macro', complexity: 2, risk: 1,
+                signals: [{name:'Bilan Banques', desc:'Volume des bilans centraux.'}, {name:'Variation', desc:'Taux de changement de l\'impression.'}]
+            },
+            'bml': { 
+                id: 'bml', acronym: 'BML', name: 'US Market Liquidity', cat: 'macro', market: 'both', marketLabel: 'US Dollar', objective: 'Liquidité USD', profile: 'Analyste', desc: "Agrège la liquidité totale USD (FED + TGA - RRP). Corrélation forte avec les actifs à risque.", chartType: 'line_macro', complexity: 3, risk: 1,
+                signals: [{name:'Net Liquidity', desc:'FED Balance - TGA - RRP.'}, {name:'TGA', desc:'Compte du Trésor US.'}, {name:'RRP', desc:'Reverse Repos (Absorption).'}]
+            },
+            'bcs': { 
+                id: 'bcs', acronym: 'BCS', name: 'Cycle Synthesis', cat: 'onchain', market: 'crypto', marketLabel: 'Bitcoin', objective: 'Cycle 4 Ans', profile: 'Long Terme', desc: "Identifier sommets/creux du cycle Bitcoin. Fusionne données techniques et On-Chain.", chartType: 'sine', complexity: 2, risk: 1,
+                signals: [{name:'Kijun Sen', desc:'Tendance Long Terme.'}, {name:'MM200', desc:'Zone basse historique.'}, {name:'Hash Ribbon', desc:'Santé mineurs.'}, {name:'Puell Multiple', desc:'Rentabilité mineurs.'}, {name:'Halvings', desc:'Dates clés.'}]
+            },
+            'bmo': { 
+                id: 'bmo', acronym: 'BMO', name: 'Master Oscillator', cat: 'onchain', market: 'crypto', marketLabel: 'Crypto', objective: 'Santé Fondamentale', profile: 'Investisseur', desc: "Suivi de l'état des cryptoactifs : Profits/Pertes, Whales, Liquidité Stablecoins. Détecte Surachat/Survente.", chartType: 'sine', complexity: 2, risk: 1,
+                signals: [{name:'PnL Adresses', desc:'% adresses en profit.'}, {name:'Whales', desc:'Détention > 1% supply.'}, {name:'Liquidité', desc:'Stablecoins & Fiat.'}]
+            },
+            'bos': { id: 'bos', acronym: 'BOS', name: 'On-chain Suite', cat: 'onchain', market: 'crypto', marketLabel: 'BTC/ETH', objective: 'Suivi Smart Money', profile: 'Analyste', desc: "Données sur les baleines et la distribution de l'offre. Segmentation par taille et durée de détention.", chartType: 'bar_dist', complexity: 3, risk: 1, signals:[{name:'Whales Var.', desc:'Changement soldes baleines.'}, {name:'Ownership', desc:'Répartition par taille.'}, {name:'HODL Waves', desc:'Répartition par âge.'}] },
+            'bdt': { id: 'bdt', acronym: 'BDT', name: 'Divinetrend', cat: 'trend', market: 'both', marketLabel: 'Universel', objective: 'Tendance Simple', profile: 'Débutant', desc: "Approche simple pour surfer les tendances. Code couleur Vert/Rouge et signaux clairs.", chartType: 'trend_simple', complexity: 1, risk: 1, signals:[{name:'Trend Cloud', desc:'Vert=Hausse, Rouge=Baisse.'}, {name:'Signaux', desc:'Entrées sur retournement.'}] },
+            'bti': { 
+                id: 'bti', acronym: 'BTI', name: 'Trend Identifier', cat: 'trend', market: 'both', marketLabel: 'Universel', objective: 'Tendance Robuste', profile: 'Swing', desc: "Identification précise de la tendance via VAMA, Zero Lag EMA et Nuages (Adjusted, Fibonacci, Vegas).", chartType: 'trend_complex', complexity: 2, risk: 2,
+                signals: [{name:'VAMA', desc:'Moyenne ajustée volatilité.'}, {name:'Zero Lag', desc:'Détection rapide.'}, {name:'Vegas Cloud', desc:'Nuage institutionnel.'}]
+            },
+            'bsv': { 
+                id: 'bsv', acronym: 'BSV', name: 'Supreme Vision', cat: 'trend', market: 'both', marketLabel: 'Crypto & Trad', objective: 'Tendance Filtrée', profile: 'Investisseur', desc: "Outil ultime moyen/long terme. Tendance adaptative filtrée par l'état global du marché et l'On-Chain.", chartType: 'trend_complex', complexity: 2, risk: 2,
+                signals: [{name:'Tendance', desc:'Adaptative à la volatilité.'}, {name:'Zones État', desc:'Accumulation/Distribution.'}, {name:'Marché Global', desc:'Couleur bougies (Surachat/Neutre).'}]
+            },
+            'pmb': { 
+                id: 'pmb', acronym: 'PMB', name: 'Magic Bands', cat: 'trend', market: 'both', marketLabel: 'Universel', objective: 'Tout-en-un', profile: 'Polyvalent', desc: "Suivi de tendance + Retournement. Nuage, S&R dynamiques et bandes de surachat/survente.", chartType: 'bands', complexity: 2, risk: 2,
+                signals: [{name:'Nuage', desc:'Tendance de fond.'}, {name:'Bandes', desc:'Zones extrêmes.'}, {name:'S&R', desc:'Extensions du nuage.'}, {name:'Early Signals', desc:'Alertes précoces.'}]
+            },
+            'bri': { 
+                id: 'bri', acronym: 'BRI', name: 'Reversal Identifier', cat: 'reversal', market: 'both', marketLabel: 'Universel', objective: 'Points d\'inflexion', profile: 'Actif', desc: "Vue unifiée des retournements. Fusionne BSR, BSO, BBD. Détecte aussi pièges et cassures.", chartType: 'spikes', complexity: 2, risk: 3,
+                signals: [{name:'BSR/DSI', desc:'Retournement pur.'}, {name:'CRI', desc:'Fin d\'excès.'}, {name:'PRSI', desc:'Volatilité extrême.'}, {name:'Traps', desc:'Pièges/Fausses cassures.'}]
+            },
+            'bux': { id: 'bux', acronym: 'BUX', name: 'Ultimatyx', cat: 'reversal', market: 'both', marketLabel: 'Universel', objective: 'Confluence Quant', profile: 'Expert', desc: "Screener et Oscillateur de corrélation (RSI, Stoch, CCI...).", chartType: 'spikes', complexity: 3, risk: 3, signals:[{name:'Screener', desc:'Tableau multi-indicateurs.'}, {name:'Oscillateur', desc:'Somme des signaux.'}] },
+            'brs': { id: 'brs', acronym: 'BRS', name: 'Rainbow Score', cat: 'reversal', market: 'both', marketLabel: 'Universel', objective: 'Valorisation Visuelle', profile: 'Débutant', desc: "Zones d'achat/vente via bandes de couleur (Arc-en-ciel) et flèches.", chartType: 'bands', complexity: 1, risk: 2, signals:[{name:'Bandes', desc:'Bleu(Achat) à Rouge(Vente).'}, {name:'Signaux', desc:'Flèches directionnelles.'}] },
+            'bfs': { id: 'bfs', acronym: 'BFS', name: 'Fibonacci Score', cat: 'reversal', market: 'both', marketLabel: 'Universel', objective: 'Niveaux S/R', profile: 'Technique', desc: "Zones à risque/profitables via Retracement ou Extension de Fibonacci.", chartType: 'bands', complexity: 1, risk: 1, signals:[{name:'Score 0-10', desc:'Niveau de risque.'}, {name:'Zones', desc:'Niveaux Fibo clés.'}] },
+            'bpi': { id: 'bpi', acronym: 'BPI', name: 'Pivot ID', cat: 'reversal', market: 'both', marketLabel: 'Universel', objective: 'Niveaux Clés', profile: 'Tous', desc: "Détection auto: Supports, Résistances, ATH, ATL, Gaps.", chartType: 'levels', complexity: 1, risk: 1, signals:[{name:'S&R', desc:'Lignes horizontales auto.'}, {name:'Gaps', desc:'Zones vides.'}, {name:'ATH/ATL', desc:'Records historiques.'}] },
+            'bub': { id: 'bub', acronym: 'BUB', name: 'Unyx Bands', cat: 'strategy', market: 'crypto', marketLabel: 'Crypto', objective: 'Momentum Strat', profile: 'Swing', desc: "Stratégie Momentum Moyen Terme. Dérivé RSI + Bollinger + Trend Stop Loss.", chartType: 'strategy', complexity: 2, risk: 2, signals:[{name:'RSI Deriv.', desc:'Momentum.'}, {name:'Bollinger', desc:'Volatilité.'}, {name:'Signaux', desc:'Entrées/Sorties claires.'}] },
+            'bvb': { id: 'bvb', acronym: 'BVB', name: 'Volatility Bands', cat: 'strategy', market: 'crypto', marketLabel: 'Crypto', objective: 'Volatilité Strat', profile: 'Court Terme', desc: "Stratégie basée sur la volatilité pour capitaliser sur les fluctuations.", chartType: 'strategy', complexity: 2, risk: 3, signals:[{name:'Bandes', desc:'Niveaux d\'écart type.'}, {name:'Signaux', desc:'Rebond sur bandes.'}] }
+        };
+
+        const profiles = {
+            'beginner': { name: 'Débutant', tools: ['bdt', 'brs', 'bpi'], synergy: "Simplicité maximale. Direction (BDT) + Valorisation (BRS) + Niveaux (BPI)." },
+            'swing': { name: 'Swing Trader', tools: ['bti', 'pmb', 'bri'], synergy: "Capture de tendance (BTI) avec entrées précises sur repli (BRI/PMB)." },
+            'longterm': { name: 'Holder', tools: ['bcs', 'bmo', 'bml'], synergy: "Vue Macro. Cycle (BCS) + Santé (BMO) + Liquidité (BML)." },
+            'shortterm': { name: 'Intraday', tools: ['bvb', 'bux', 'bpi'], synergy: "Vitesse. Volatilité auto (BVB) + Timing Quant (BUX) + Niveaux (BPI)." },
+            'advanced': { name: 'Expert', tools: ['bux', 'bsv', 'bos'], synergy: "Données pures. Tendance filtrée (BSV) + Smart Money (BOS) + Maths (BUX)." }
+        };
+
+        const routinesData = {
+            'master': {
+                title: 'L\'Analyse 360°',
+                subtitle: 'Validation Complète',
+                desc: 'Validez une position à forte conviction en alignant Macro, On-Chain et Technique.',
+                horizon: 'MOYEN/LONG TERME',
+                steps: [
+                    { tool: 'bml', action: 'CONTEXTE MACRO', importance: 'important', weight: 15, timeframe: 'D1/W1', instruction: 'Ouvrez BML. La courbe orange (Liquidité) doit être plate ou montante. Si elle chute brutalement, le risque de crash est élevé.' },
+                    { tool: 'bmo', action: 'VALORISATION', importance: 'important', weight: 15, timeframe: 'D1', instruction: 'L\'oscillateur doit être bas (sous 30 = Zone d\'achat) ou remonter depuis le bas. Évitez d\'acheter si > 80.' },
+                    { tool: 'bti', action: 'TENDANCE (Confirmation)', importance: 'critical', weight: 40, timeframe: 'D1/H4', instruction: 'INDISPENSABLE : Le prix doit être au-dessus du Nuage BTI (Vert). Si le prix est en dessous, on ne cherche pas d\'achat.' },
+                    { tool: 'bri', action: 'TIMING (Entrée)', importance: 'important', weight: 20, timeframe: 'H4', instruction: 'Cherchez un pic "Reversal" vert ou une cassure de ligne. C\'est votre signal de gâchette.' },
+                    { tool: 'bpi', action: 'RISQUE / RR', importance: 'normal', weight: 10, timeframe: 'H4', instruction: 'L\'outil BPI trace les supports (S1, S2). Calculez la distance : (Objectif - Prix) / (Prix - Support). Le résultat doit être > 2.' }
+                ]
+            },
+            'coffee': {
+                title: 'Le "Coffee Scan"',
+                subtitle: 'Routine Quotidienne',
+                desc: 'Vérification rapide de la santé du marché.',
+                horizon: 'COURT/MOYEN TERME',
+                steps: [
+                    { tool: 'bmi', action: 'Sentiment Global', importance: 'important', weight: 20, timeframe: 'D1', instruction: 'Vérifiez la jauge. Si < 20 (Peur) alors on cherche des achats. Si > 80 (Euphorie) on prend des profits.' },
+                    { tool: 'bti', action: 'Tendance Bitcoin', importance: 'critical', weight: 60, timeframe: 'D1', instruction: 'Le Bitcoin doit rester au-dessus de son nuage de tendance journalier pour maintenir un biais haussier global.' },
+                    { tool: 'bpi', action: 'Niveaux Clés', importance: 'normal', weight: 20, timeframe: 'H4', instruction: 'Regardez où est le prix par rapport au Pivot Journalier (ligne jaune). Au-dessus = Haussier.' }
+                ]
+            },
+            'macro': {
+                title: 'La Vue Macro',
+                subtitle: 'Analyse Hebdomadaire',
+                desc: 'Ajustement d\'allocation long terme.',
+                horizon: 'LONG TERME',
+                steps: [
+                    { tool: 'bmp', action: 'Liquidité Mondiale', importance: 'critical', weight: 40, timeframe: 'W1', instruction: 'La somme des bilans (FED+BCE+...) augmente-t-elle ? C\'est le vent dans le dos des marchés.' },
+                    { tool: 'bcs', action: 'Phase de Cycle', importance: 'critical', weight: 40, timeframe: 'W1', instruction: 'Vérifiez la métrique BCS. Sommes-nous proches d\'un top (Zone rouge) ou en accumulation (Zone verte) ?' },
+                    { tool: 'bos', action: 'Smart Money', importance: 'important', weight: 20, timeframe: 'D1', instruction: 'Regardez la catégorie "Whales > 1k BTC". La courbe doit monter (Accumulation).' }
+                ]
+            },
+            'alts': {
+                title: 'Altcoin Sniper',
+                subtitle: 'Opportunités Tactiques',
+                desc: 'Chasser les Altcoins au bon moment.',
+                horizon: 'COURT TERME (SWING)',
+                steps: [
+                    { tool: 'bai', action: 'Saisonnalité (Altseason)', importance: 'critical', weight: 40, timeframe: 'D1', instruction: 'Le BAI doit être supérieur à 50 et en hausse. C\'est le feu vert pour délaisser le BTC.' },
+                    { tool: 'bmo', action: 'Surchauffe ?', importance: 'important', weight: 30, timeframe: 'D1', instruction: 'Vérifiez que l\'Altcoin choisi n\'a pas déjà fait x2 en une semaine (BMO suracheté).' },
+                    { tool: 'bvb', action: 'Volatilité', importance: 'important', weight: 30, timeframe: 'H4', instruction: 'Attendre que le prix touche la bande basse de volatilité pour une entrée à faible risque.' }
+                ]
+            }
+        };
+
+        // --- GLOBAL STATE ---
+        let currentChart = null;
+        let currentCryptoName = "";
+        let currentRoutineId = null;
+        let selectedModalAction = 'observation';
+
+        // --- GEMINI AI LOGIC ---
+        async function callGemini(prompt) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const payload = { contents: [{ parts: [{ text: prompt }] }] };
+            for (let i = 0; i < 5; i++) {
+                try {
+                    const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    const data = await response.json();
+                    return data.candidates?.[0]?.content?.parts?.[0]?.text || "Désolé, je n'ai pas pu analyser les données.";
+                } catch (e) {
+                    if (i === 4) return "Erreur de connexion à l'IA. Veuillez réessayer plus tard.";
+                    await new Promise(resolve => setTimeout(resolve, Math.pow(2, i) * 1000));
+                }
+            }
+        }
+
+        function toggleAIChat() {
+            const modal = document.getElementById('ai-chat-modal');
+            modal.classList.toggle('hidden');
+            if(!modal.classList.contains('hidden')) document.getElementById('chat-input').focus();
+        }
+
+        async function sendChatMessage() {
+            const input = document.getElementById('chat-input');
+            const message = input.value.trim();
+            if (!message) return;
+            const container = document.getElementById('chat-messages');
+            container.innerHTML += `<div class="text-right"><div class="inline-block bg-gold-600 text-black text-sm p-3 rounded-lg rounded-tr-none mb-3 max-w-[80%] text-left font-medium shadow">${message}</div></div>`;
+            input.value = '';
+            container.scrollTop = container.scrollHeight;
+            const loadingId = 'loading-' + Date.now();
+            container.innerHTML += `<div id="${loadingId}" class="ai-message text-sm text-gray-300 bg-onyx-800 p-3 rounded-lg rounded-tl-none border border-onyx-700 w-fit mb-3"><div class="typing-indicator flex gap-1"><span></span><span></span><span></span></div></div>`;
+            container.scrollTop = container.scrollHeight;
+            const context = JSON.stringify(toolsData);
+            const prompt = `Tu es un expert du trading utilisant cette suite d'outils : ${context}. L'utilisateur demande : "${message}". Réponds de manière concise, pédagogique et en français. Utilise du Markdown pour formater la réponse (gras, listes).`;
+            const reply = await callGemini(prompt);
+            document.getElementById(loadingId).remove();
+            container.innerHTML += `<div class="ai-message text-sm text-gray-300 bg-onyx-800 p-3 rounded-lg rounded-tl-none border border-onyx-700 w-fit mb-3 shadow">${marked.parse(reply)}</div>`;
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function handleChatKey(e) { if (e.key === 'Enter') sendChatMessage(); }
+
+        async function analyzeJournalWithGemini() {
+            const history = JSON.parse(localStorage.getItem('unyx_history') || '[]');
+            if (history.length < 2) return alert("Il faut au moins 2 entrées dans l'historique.");
+            document.getElementById('journal-analysis-modal').classList.remove('hidden');
+            document.getElementById('analysis-content').innerHTML = `<div class="flex flex-col items-center justify-center h-48 gap-4"><div class="typing-indicator flex gap-1"><span></span><span></span><span></span></div><p class="text-sm text-gray-500 animate-pulse">L'IA analyse vos biais...</p></div>`;
+            const cleanHistory = history.map(h => ({ asset: h.asset, routine: h.routine, score: h.score, verdict: h.verdict, executed: h.executed, action: h.actionType, result: h.stepsData.map(s => s.checked ? s.acronym : null).filter(Boolean) }));
+            const prompt = `Agis comme un coach de trading. Analyse cet historique (JSON) : ${JSON.stringify(cleanHistory)}. Identifie points forts/faibles et donne 3 conseils brefs. Markdown.`;
+            const analysis = await callGemini(prompt);
+            document.getElementById('analysis-content').innerHTML = marked.parse(analysis);
+        }
+
+        function closeAnalysisModal() { document.getElementById('journal-analysis-modal').classList.add('hidden'); }
+
+        // --- UI LOGIC ---
+        function switchView(viewName) {
+            document.querySelectorAll('[id^="view-"]').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+            const navs = ['explorer', 'routines', 'selector', 'history'];
+            navs.forEach(n => {
+                const el = document.getElementById(`nav-${n}`);
+                el.className = n === viewName ? 'active-tab px-3 sm:px-4 py-2 text-sm transition-all flex items-center gap-2 whitespace-nowrap' : 'inactive-tab px-3 sm:px-4 py-2 text-sm transition-all flex items-center gap-2 whitespace-nowrap';
+            });
+            if (viewName === 'explorer' && document.getElementById('tool-list-container').innerHTML === "") filterCategory('macro');
+            if (viewName === 'history') loadHistory();
+        }
+
+        function updateCryptoName(val) {
+            currentCryptoName = val.toUpperCase();
+            if(!document.getElementById('decision-matrix').classList.contains('hidden')) updateDecisionMatrix();
+        }
+
+        function updateDate() {
+            const dateEl = document.getElementById('header-date');
+            const mobileDateEl = document.getElementById('mobile-date');
+            const now = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            const dateStr = now.toLocaleDateString('fr-FR', options);
+            const finalStr = dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
+            if(dateEl) dateEl.innerText = finalStr;
+            if(mobileDateEl) mobileDateEl.innerText = finalStr;
+        }
+
+        function getLevelBars(level, colorClass) {
+            let html = '<div class="flex gap-1 w-12">';
+            for (let i = 1; i <= 3; i++) {
+                let opacity = i <= level ? 'opacity-100' : 'opacity-20';
+                html += `<div class="h-1 flex-1 rounded-full ${colorClass} ${opacity}"></div>`;
+            }
+            html += '</div>';
+            return html;
+        }
+
+        function filterCategory(cat) {
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                if (btn.dataset.cat === cat) { btn.classList.add('active'); btn.classList.remove('inactive'); }
+                else { btn.classList.add('inactive'); btn.classList.remove('active'); }
+            });
+            const listContainer = document.getElementById('tool-list-container');
+            listContainer.innerHTML = '';
+            Object.values(toolsData).filter(tool => tool.cat === cat).forEach(tool => {
+                const card = document.createElement('div');
+                card.className = 'tool-card p-5 rounded-xl cursor-pointer flex flex-col relative overflow-hidden group select-none';
+                card.onclick = () => showDetail(tool.id);
+                let marketBadgeColor = tool.market === 'crypto' ? 'text-orange-400 border-orange-500/30' : 'text-blue-400 border-blue-500/30';
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-2 relative z-10">
+                        <div class="flex items-center gap-3"><span class="font-bold text-xl text-white group-hover:text-gold-500 transition-colors tracking-tight">${tool.acronym}</span><span class="text-[10px] px-1.5 py-0.5 border ${marketBadgeColor} rounded font-mono uppercase">${tool.marketLabel}</span></div>
+                    </div>
+                    <div class="text-xs text-onyx-400 font-medium mb-4 z-10 line-clamp-1">${tool.name}</div>
+                    <div class="flex items-center gap-4 mt-auto z-10">
+                        <div class="flex flex-col gap-1" title="Difficulté d'interprétation.">
+                            <span class="text-[9px] text-onyx-600 font-mono uppercase cursor-help flex items-center gap-1 border-b border-dotted border-onyx-800 w-fit">COMPLEXITÉ <span class="text-[8px] opacity-50">?</span></span>
+                            ${getLevelBars(tool.complexity, 'bg-blue-500')}
+                        </div>
+                        <div class="flex flex-col gap-1" title="Risque de la stratégie.">
+                            <span class="text-[9px] text-onyx-600 font-mono uppercase cursor-help flex items-center gap-1 border-b border-dotted border-onyx-800 w-fit">RISQUE STRAT. <span class="text-[8px] opacity-50">?</span></span>
+                            ${getLevelBars(tool.risk, 'bg-red-500')}
+                        </div>
+                    </div>
+                    <div class="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-in-out"></div>
+                `;
+                listContainer.appendChild(card);
+            });
+            const firstTool = Object.values(toolsData).find(t => t.cat === cat);
+            if (firstTool) showDetail(firstTool.id);
+        }
+
+        function showDetail(toolId) {
+            const tool = toolsData[toolId];
+            const animateText = (id, text) => {
+                const el = document.getElementById(id);
+                el.style.opacity = '0';
+                setTimeout(() => { el.innerText = text; el.style.opacity = '1'; }, 150);
+            };
+            animateText('detail-title', tool.acronym);
+            animateText('detail-subtitle', tool.name);
+            animateText('detail-badge', tool.cat.toUpperCase());
+            animateText('detail-objective', tool.objective);
+            animateText('detail-profile', tool.profile);
+            animateText('detail-desc', tool.desc);
+            const mBadge = document.getElementById('detail-market');
+            mBadge.innerText = tool.marketLabel.toUpperCase();
+            
+            const signalsContainer = document.getElementById('detail-signals');
+            const signalsGrid = document.getElementById('detail-signals-grid');
+            if (tool.signals && tool.signals.length > 0) {
+                signalsContainer.classList.remove('hidden');
+                signalsGrid.innerHTML = tool.signals.map(s => `<div class="bg-onyx-950 p-2 rounded border border-onyx-800"><div class="text-xs font-bold text-gold-500 mb-1">${s.name}</div><div class="text-[10px] text-gray-400 leading-tight">${s.desc}</div></div>`).join('');
+            } else {
+                signalsContainer.classList.add('hidden');
+            }
+            renderConceptChart(tool);
+        }
+
+        function renderConceptChart(tool) {
+            const ctx = document.getElementById('conceptChart').getContext('2d');
+            if (currentChart) currentChart.destroy();
+            const createGradient = (ctx, colorStart, colorEnd) => {
+                const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+                gradient.addColorStop(0, colorStart);
+                gradient.addColorStop(1, colorEnd);
+                return gradient;
+            };
+            Chart.defaults.color = '#52525b';
+            Chart.defaults.font.family = "'JetBrains Mono', monospace";
+            const commonOptions = { responsive: true, maintainAspectRatio: false, animation: { duration: 1500, easing: 'easeOutQuart' }, plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { display: false } }, elements: { line: { tension: 0.4 }, point: { radius: 0, hoverRadius: 6 } } };
+
+            if (tool.chartType === 'gauge') {
+                currentChart = new Chart(ctx, { type: 'doughnut', data: { labels: ['Score', ''], datasets: [{ data: [75, 25], backgroundColor: ['#f59e0b', '#1c1c1c'], borderWidth: 0, borderRadius: 20, cutout: '85%' }] }, options: { ...commonOptions, rotation: -90, circumference: 180 } });
+            } else if (tool.chartType === 'line_macro' || tool.chartType === 'sine') {
+                const dataPoints = tool.chartType === 'sine' ? Array.from({length:50}, (_,i)=>Math.sin(i/5)*10+50) : [10, 25, 20, 35, 30, 45, 40, 60];
+                currentChart = new Chart(ctx, { type: 'line', data: { labels: Array.from({length:dataPoints.length}, (_,i)=>i), datasets: [{ data: dataPoints, borderColor: '#f59e0b', borderWidth: 3, backgroundColor: (context) => createGradient(context.chart.ctx, 'rgba(245, 158, 11, 0.4)', 'rgba(245, 158, 11, 0)'), fill: true }] }, options: commonOptions });
+            } else if (tool.chartType === 'trend_simple' || tool.chartType === 'bar_dist') {
+                currentChart = new Chart(ctx, { type: 'bar', data: { labels: [1,2,3,4,5,6,7,8], datasets: [{ data: [20, 35, 40, -15, -25, -10, 15, 30], backgroundColor: (c) => c.raw > 0 ? '#10b981' : '#ef4444', borderRadius: 4, borderSkipped: false }] }, options: commonOptions });
+            } else {
+                 currentChart = new Chart(ctx, { type: 'line', data: { labels: [1,2,3,4,5,6,7,8], datasets: [{ data: [50, 52, 55, 54, 58, 62, 60, 65], borderColor: 'rgba(245, 158, 11, 0.3)', borderWidth:1, pointRadius:0 }, { data: [45, 48, 46, 50, 52, 55, 53, 60], borderColor: '#fff', borderWidth: 2 }, { data: [40, 42, 45, 44, 48, 52, 50, 55], borderColor: 'rgba(245, 158, 11, 0.3)', borderWidth:1, pointRadius:0, fill: '-2', backgroundColor: 'rgba(245, 158, 11, 0.1)' }] }, options: commonOptions });
+            }
+        }
+
+        function renderRoutine(routineId) {
+            currentRoutineId = routineId;
+            const routine = routinesData[routineId];
+            const container = document.getElementById('routine-content');
+            document.getElementById('decision-matrix').classList.remove('hidden');
+            let html = `<div class="mb-6 border-b border-onyx-800 pb-4 fade-in"><div class="flex justify-between items-start"><div><h2 class="text-3xl font-bold text-white mb-1">${routine.title}</h2><p class="text-gold-500 font-mono text-sm">${routine.subtitle}</p></div><span class="px-3 py-1 rounded bg-onyx-800 border border-onyx-700 text-[10px] text-onyx-400 font-mono uppercase tracking-widest">Horizon: ${routine.horizon}</span></div></div><div class="space-y-4 fade-in mb-8">`;
+            routine.steps.forEach((step, index) => {
+                const tool = toolsData[step.tool];
+                let badgeHTML = step.importance === 'critical' ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded border badge-critical ml-2">CRITIQUE</span>' : (step.importance === 'important' ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded border badge-important ml-2">IMPORTANT</span>' : '');
+                html += `
+                    <div class="block p-5 bg-onyx-950 border border-onyx-700 rounded-lg group hover:bg-onyx-900 transition-colors step-label" id="step-label-${index}">
+                        <label class="flex items-start gap-4 cursor-pointer select-none w-full">
+                            <input type="checkbox" class="step-checkbox flex-shrink-0 mt-1" data-weight="${step.weight}" onchange="handleStepCheck(this, ${index})">
+                            <div class="flex-grow"><div class="flex flex-wrap items-center gap-2 mb-2"><span class="font-bold text-white text-lg step-title">${step.action}</span><span class="text-[10px] text-onyx-500 bg-onyx-900 px-1.5 py-0.5 rounded border border-onyx-800 uppercase font-mono">${tool.acronym}</span><span class="text-[10px] px-1.5 py-0.5 rounded badge-timeframe">${step.timeframe}</span>${badgeHTML}</div></div>
+                            <div class="flex flex-col items-end"><div class="text-xs text-onyx-600 font-mono self-start mt-2">Poids: ${step.weight}%</div><div class="text-xs font-bold text-green-500 impact-badge mt-1" id="impact-badge-${index}">+${step.weight} pts</div></div>
+                        </label>
+                        <details class="mt-2 ml-11"><summary class="text-xs text-gold-500 hover:text-gold-400 cursor-pointer font-bold uppercase tracking-widest flex items-center gap-1"><span>▶</span> Mode d'emploi</summary><div class="mt-2 text-sm text-gray-400 bg-onyx-900/50 p-3 rounded border-l-2 border-gold-500/50 leading-relaxed"><p>${step.instruction}</p></div></details>
+                    </div>`;
+            });
+            html += `</div>`;
+            container.innerHTML = html;
+            const inputEl = document.getElementById('crypto-input');
+            if(inputEl && currentCryptoName) inputEl.value = currentCryptoName;
+            updateDecisionMatrix();
+        }
+
+        function handleStepCheck(checkbox, index) {
+            const container = document.getElementById(`step-label-${index}`);
+            if(checkbox.checked) container.classList.add('validated');
+            else container.classList.remove('validated');
+            updateDecisionMatrix();
+        }
+
+        function getScoreData() {
+            const checkboxes = document.querySelectorAll('#routine-content .step-checkbox');
+            let totalScore = 0; let totalPossible = 0;
+            checkboxes.forEach(cb => {
+                if (cb.dataset.weight) {
+                    const w = parseInt(cb.dataset.weight);
+                    if (!isNaN(w)) { totalPossible += w; if(cb.checked) totalScore += w; }
+                }
+            });
+            return totalPossible === 0 ? 0 : Math.round((totalScore / totalPossible) * 100);
+        }
+
+        function updateDecisionMatrix() {
+            const percent = getScoreData();
+            const bar = document.getElementById('score-bar');
+            bar.style.width = `${percent}%`;
+            document.getElementById('score-percent').innerText = `${percent}%`;
+            if (percent < 40) bar.className = 'h-full bg-red-600 transition-all duration-500';
+            else if (percent < 75) bar.className = 'h-full bg-yellow-500 transition-all duration-500';
+            else bar.className = 'h-full bg-green-500 shadow-[0_0_15px_rgba(34,197,94,0.6)] transition-all duration-500';
+            const verdictText = document.getElementById('verdict-text');
+            const assetSuffix = currentCryptoName ? ` ${currentCryptoName}` : '';
+            if (percent === 0) { verdictText.innerText = "EN ATTENTE"; verdictText.className = "text-xl font-black text-gray-500 uppercase leading-none"; }
+            else if (percent < 50) { verdictText.innerText = "PATIENCE"; verdictText.className = "text-xl font-black text-red-500 uppercase leading-none"; }
+            else if (percent < 75) { verdictText.innerText = "PRÉPARATION"; verdictText.className = "text-xl font-black text-yellow-500 uppercase leading-none"; }
+            else { verdictText.innerText = "GO / LONG" + assetSuffix; verdictText.className = "text-xl font-black text-green-500 uppercase animate-pulse leading-none"; }
+        }
+
+        function openExecutionModal() {
+            if (!currentRoutineId) return alert("Sélectionnez une routine d'abord.");
+            document.getElementById('execution-modal').classList.remove('hidden');
+            document.getElementById('modal-executed').checked = false;
+            document.getElementById('modal-price').value = '';
+            document.getElementById('modal-qty').value = '';
+            toggleExecutionInputs();
+            setModalAction('observation');
+        }
+        function closeModal() { document.getElementById('execution-modal').classList.add('hidden'); }
+        function setModalAction(action) {
+            selectedModalAction = action;
+            document.querySelectorAll('.modal-action-btn').forEach(btn => btn.classList.remove('selected'));
+            document.getElementById(`btn-${action}`).classList.add('selected');
+        }
+        function toggleExecutionInputs() {
+            const isExecuted = document.getElementById('modal-executed').checked;
+            const inputs = document.getElementById('execution-inputs');
+            if (isExecuted) inputs.classList.remove('opacity-50', 'pointer-events-none');
+            else inputs.classList.add('opacity-50', 'pointer-events-none');
+        }
+        function confirmSave() {
+            const score = getScoreData();
+            const asset = currentCryptoName || "INCONNU";
+            const routineData = routinesData[currentRoutineId];
+            const date = new Date().toLocaleString('fr-FR');
+            let verdict = "PATIENCE"; if(score >= 75) verdict = "GO"; else if(score >= 50) verdict = "PRÉPA";
+            const stepsData = [];
+            document.querySelectorAll('#routine-content .step-checkbox').forEach((cb, index) => {
+                const stepDef = routineData.steps[index];
+                if(stepDef) stepsData.push({ action: stepDef.action, acronym: toolsData[stepDef.tool].acronym, checked: cb.checked, weight: stepDef.weight });
+            });
+            const executed = document.getElementById('modal-executed').checked;
+            const price = document.getElementById('modal-price').value;
+            const qty = document.getElementById('modal-qty').value;
+            const analysis = { id: Date.now(), date: date, asset: asset, routine: routineData.title, horizon: routineData.horizon, score: score, verdict: verdict, stepsData: stepsData, actionType: selectedModalAction, executed: executed, entryPrice: price, quantity: qty };
+            let history = JSON.parse(localStorage.getItem('unyx_history') || '[]');
+            history.unshift(analysis);
+            localStorage.setItem('unyx_history', JSON.stringify(history));
+            closeModal();
+            switchView('history');
+        }
+        function loadHistory() {
+            const list = document.getElementById('history-list');
+            const history = JSON.parse(localStorage.getItem('unyx_history') || '[]');
+            list.innerHTML = '';
+            if (history.length === 0) { list.innerHTML = '<div class="text-center py-20 text-onyx-600"><p>Aucune analyse enregistrée.</p></div>'; return; }
+            history.forEach(item => {
+                let colorClass = 'text-red-500 border-red-900/30 bg-red-900/10'; if(item.score >= 50) colorClass = 'text-yellow-500 border-yellow-900/30 bg-yellow-900/10'; if(item.score >= 75) colorClass = 'text-green-500 border-green-900/30 bg-green-900/10';
+                let actionBadge = `<span class="px-2 py-1 rounded bg-onyx-800 text-onyx-400 text-xs font-bold border border-onyx-700">OBSERVATION</span>`;
+                if(item.actionType === 'achat') actionBadge = `<span class="px-2 py-1 rounded bg-green-900/30 text-green-400 text-xs font-bold border border-green-800">ACHAT</span>`;
+                if(item.actionType === 'vente') actionBadge = `<span class="px-2 py-1 rounded bg-red-900/30 text-red-400 text-xs font-bold border border-red-800">VENTE</span>`;
+                let execInfo = ''; if(item.executed && item.entryPrice) execInfo = `<div class="mt-1 text-xs text-white font-mono">EXÉCUTÉ @ ${item.entryPrice} <span class="text-onyx-500">x${item.quantity || '-'}</span></div>`;
+                let detailsHTML = '';
+                if(item.stepsData && item.stepsData.length > 0) {
+                    detailsHTML = '<div class="mt-4 pt-4 border-t border-onyx-800 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">';
+                    item.stepsData.forEach(step => {
+                        const icon = step.checked ? '✅' : '❌'; const textColor = step.checked ? 'text-gray-300' : 'text-gray-600 line-through';
+                        const scoreInfo = step.checked ? `<span class="text-green-500 text-xs ml-1">+${step.weight}%</span>` : '';
+                        detailsHTML += `<div class="${textColor}"><span class="mr-2">${icon}</span> ${step.action} (${step.acronym}) ${scoreInfo}</div>`;
+                    });
+                    detailsHTML += '</div>';
+                }
+                const card = document.createElement('div');
+                card.className = 'bg-onyx-900 border border-onyx-800 p-5 rounded-xl group transition-all relative overflow-hidden';
+                card.innerHTML = `<div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 relative z-10"><div class="flex items-center gap-4 w-full sm:w-auto"><div class="w-14 h-14 rounded-full bg-onyx-950 flex items-center justify-center border border-onyx-800 text-xl font-bold text-white font-mono shadow-inner">${item.asset.substring(0,3)}</div><div><div class="flex items-center gap-2 mb-1"><span class="font-bold text-white text-lg tracking-tight">${item.asset}</span>${actionBadge}</div><div class="text-xs text-onyx-500 font-medium">${item.date} • ${item.routine}</div><div class="text-[10px] text-onyx-600 mt-0.5 uppercase tracking-widest">${item.horizon || ''}</div>${execInfo}</div></div><div class="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-end"><div class="text-right"><span class="block text-[10px] text-onyx-600 font-bold uppercase tracking-widest">SCORE</span><span class="block font-mono text-white font-bold text-lg">${item.score}%</span></div><div class="px-4 py-2 rounded-lg border font-black text-sm uppercase ${colorClass} shadow-lg">${item.verdict}</div><button onclick="deleteHistoryItem(${item.id})" class="w-8 h-8 rounded bg-onyx-800 border border-onyx-700 text-onyx-500 hover:text-red-500 hover:border-red-500 hover:bg-red-500/10 flex items-center justify-center transition-all ml-2" title="Supprimer">&times;</button></div></div><details class="mt-2"><summary class="text-xs text-gold-500 hover:text-gold-400 cursor-pointer font-bold uppercase tracking-widest flex items-center gap-1 mt-2 select-none"><span>▶</span> Voir le détail</summary>${detailsHTML}</details>`;
+                list.appendChild(card);
+            });
+        }
+        function deleteHistoryItem(id) {
+            if(!confirm("Supprimer cette entrée ?")) return;
+            let history = JSON.parse(localStorage.getItem('unyx_history') || '[]');
+            history = history.filter(item => item.id !== id);
+            localStorage.setItem('unyx_history', JSON.stringify(history));
+            loadHistory();
+        }
+        function clearHistory() {
+            if(confirm("Tout effacer ?")) { localStorage.removeItem('unyx_history'); loadHistory(); }
+        }
+        function selectProfile(profileId) { /* ... same as before ... */
+            document.querySelectorAll('.profile-btn').forEach(btn => { if(btn.dataset.profile === profileId) { btn.classList.add('border-gold-500', 'bg-onyx-800'); btn.classList.remove('border-onyx-800', 'bg-onyx-900'); } else { btn.classList.remove('border-gold-500', 'bg-onyx-800'); btn.classList.add('border-onyx-800', 'bg-onyx-900'); } });
+            const pData = profiles[profileId]; document.getElementById('recommendation-area').classList.remove('hidden'); document.getElementById('rec-synergy').innerText = pData.synergy;
+            const cardContainer = document.getElementById('rec-cards'); cardContainer.innerHTML = '';
+            pData.tools.forEach(tid => { const t = toolsData[tid]; const card = document.createElement('div'); card.className = "bg-onyx-900 p-6 rounded-xl border border-onyx-700 flex flex-col items-center text-center relative overflow-hidden group"; card.innerHTML = `<div class="absolute inset-0 bg-cyber-grid opacity-30"></div><div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-onyx-800 to-black text-gold-500 border border-onyx-700 flex items-center justify-center font-bold text-2xl mb-4 shadow-2xl relative z-10 group-hover:scale-110 transition-transform duration-300 group-hover:border-gold-500">${t.acronym}</div><h5 class="font-bold text-white mb-1 text-lg relative z-10 tracking-tight">${t.name}</h5><span class="px-2 py-0.5 rounded text-[9px] font-bold bg-onyx-800 text-onyx-400 border border-onyx-700 mb-3 relative z-10 tracking-widest">${t.cat.toUpperCase()}</span><p class="text-sm text-gray-400 leading-snug relative z-10">${t.objective}</p>`; cardContainer.appendChild(card); });
+            document.getElementById('recommendation-area').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        window.onload = function() {
+            filterCategory('macro');
+            updateDate();
+        }
+    </script>
+</body>
+</html>
